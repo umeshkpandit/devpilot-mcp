@@ -1,0 +1,8 @@
+# Runtime
+mcp>=2.3,<3
+httpx>=0.28,<1
+pydantic>=2.14,<3
+python-dotenv>=1.2,<2
+
+# Development
+pytest>=9.2,<10  # async tests run on the anyio pytest plugin (installed with httpx/mcp)

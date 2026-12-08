@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DevPilot MCP demo</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --panel2: #1c2330; --line: #2a3342;
+    --text: #e6edf3; --muted: #8b98a9; --accent: #39d0b8; --accent-dim: #1c6b5f;
+    --green: #3fb950; --blue: #58a6ff; --amber: #f5a524;
+    --mono: "SF Mono", Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 960px; height: 620px; overflow: hidden; }
+  body {
+    background: radial-gradient(1100px 600px at 80% -10%, #14323a 0%, var(--bg) 60%);
+    color: var(--text); font-family: var(--sans);
+  }
+  /* ---------- chrome ---------- */
+  .top { position: absolute; left: 0; right: 0; top: 0; height: 56px; display: flex;
+    align-items: center; justify-content: space-between; padding: 0 32px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; }
+  .brand .dot { width: 22px; height: 22px; border-radius: 6px; background: var(--accent);
+    color: #04201b; font: 700 12px/22px var(--mono); text-align: center; }
+  .brand small { color: var(--muted); font-weight: 500; font-size: 13px; }
+  .steps { display: flex; gap: 6px; }
+  .steps i { width: 34px; height: 5px; border-radius: 3px; background: var(--line); }
+  .steps i.on { background: var(--accent); }
+  .steps i.done { background: var(--accent-dim); }
+
+  .scene { position: absolute; left: 32px; right: 32px; top: 64px; bottom: 28px; opacity: 0; }
+  .head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+  .badge { font: 700 11px var(--mono); letter-spacing: .08em; color: var(--accent);
+    border: 1px solid var(--accent-dim); border-radius: 20px; padding: 4px 10px; }
+  .head h2 { font-size: 24px; font-weight: 650; }
+  .head p { color: var(--muted); font-size: 14px; }
+
+  .win { background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.45); overflow: hidden; }
+  .bar { height: 32px; background: var(--panel2); border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 7px; padding: 0 12px; }
+  .bar b { width: 11px; height: 11px; border-radius: 50%; background: #3a4456; }
+  .bar span { margin-left: 8px; color: var(--muted); font: 12px var(--mono); }
+  .term { padding: 20px 24px; font: 15px/1.9 var(--mono); }
+  .term .p { color: var(--green); }
+  .term .ok { color: var(--green); }
+  .term .dim { color: var(--muted); }
+  .cur { display: inline-block; width: 8px; height: 17px; background: var(--text);
+    vertical-align: -3px; margin-left: 1px; }
+  .rv { opacity: 0; }
+
+  .note { margin-top: 14px; color: var(--muted); font-size: 14.5px; }
+  .note b { color: var(--text); font-weight: 600; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+  .chip { font: 12.5px var(--mono); padding: 4px 9px; border-radius: 7px;
+    background: #202938; border: 1px solid var(--line); white-space: nowrap; }
+  .chip.g { background: rgba(63,185,80,.13); border-color: rgba(63,185,80,.45); color: #7ee787; }
+  .chip.a { background: rgba(245,165,36,.13); border-color: rgba(245,165,36,.5); color: #ffc65c; }
+  .chip.b { background: rgba(88,166,255,.12); border-color: rgba(88,166,255,.45); color: #9ccbff; }
+  .chip.t { background: rgba(57,208,184,.12); border-color: rgba(57,208,184,.45); color: #7fe6d5; }
+  .lbl { font: 700 11px var(--mono); letter-spacing: .09em; color: var(--muted);
+    text-transform: uppercase; margin: 0 0 8px; }
+
+  .cols { display: grid; gap: 14px; }
+  .pad { padding: 14px 16px; }
+  .call { font: 13px var(--mono); color: var(--muted); margin-bottom: 10px; }
+  .call em { color: var(--blue); font-style: normal; }
+  .call u { color: var(--accent); text-decoration: none; }
+
+  /* the question typed by the user */
+  .prompt { display: flex; gap: 10px; align-items: baseline; background: var(--panel2);
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px;
+    font: 14.5px var(--mono); min-height: 40px; }
+  .prompt > i { color: var(--accent); font-style: normal; font-weight: 700; }
+
+  /* file tree */
+  .tree { font: 13.5px/1.75 var(--mono); }
+  .tree .row { display: flex; }
+  .tree .branch { color: #4b5769; width: 34px; flex: none; }
+  .tree .name { flex: 1; }
+  .tree .size { color: var(--muted); width: 80px; text-align: right; }
+  .tree .root { color: var(--accent); }
+
+  /* commits */
+  .commit .meta { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .commit .sha { font: 700 12.5px var(--mono); color: var(--amber); background: rgba(245,165,36,.12);
+    border: 1px solid rgba(245,165,36,.45); border-radius: 6px; padding: 2px 7px; }
+  .commit .when { color: var(--muted); font: 12px var(--mono); }
+  .commit h3 { font: 600 15px/1.35 var(--sans); margin-bottom: 8px; }
+  .commit li { list-style: none; font-size: 13px; line-height: 1.6; color: #c9d3df;
+    padding-left: 14px; position: relative; }
+  .commit li::before { content: ""; position: absolute; left: 0; top: 9px; width: 5px; height: 5px;
+    border-radius: 50%; background: var(--accent); }
+
+  /* file contents */
+  .code { font: 12.5px/1.72 var(--mono); }
+  .code .ln { display: flex; }
+  .code .n { color: #4b5769; width: 30px; flex: none; text-align: right; margin-right: 14px; }
+  .code .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #c9d3df; }
+  .code .h { color: var(--text); font-weight: 700; }
+  .kv { display: flex; justify-content: space-between; font: 13px var(--mono);
+    padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .kv:last-child { border-bottom: 0; }
+  .kv span { color: var(--muted); }
+  .kv b { font-weight: 600; }
+
+  /* architecture */
+  .layer { display: flex; align-items: center; gap: 12px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; }
+  .layer .num { width: 22px; height: 22px; border-radius: 50%; background: rgba(57,208,184,.14);
+    border: 1px solid var(--accent-dim); color: var(--accent); font: 700 11px/20px var(--mono);
+    text-align: center; flex: none; }
+  .layer b { font: 600 13.5px var(--mono); display: block; }
+  .layer span { color: var(--muted); font-size: 12.5px; }
+  .layer.hl { border-color: var(--accent-dim); }
+  .down { color: #5d6a7e; font: 11.5px/22px var(--mono); height: 22px; padding-left: 22px; }
+  .files { font: 12.5px/1.72 var(--mono); }
+  .files .row { display: flex; gap: 10px; }
+  .files .f { color: var(--text); width: 178px; flex: none; white-space: pre; }
+  .files .d { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* title + end */
+  .center { display: flex; flex-direction: column; align-items: center; justify-content: center;
+    height: 100%; text-align: center; }
+  .center h1 { font-size: 54px; letter-spacing: -.02em; font-weight: 700; }
+  .center h1 span { color: var(--accent); }
+  .center .sub { color: var(--muted); font-size: 19px; margin-top: 12px; }
+  .flow { display: flex; align-items: center; gap: 12px; margin-top: 40px; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 12px 16px; font: 14px var(--mono); }
+  .box.hl { border-color: var(--accent-dim); color: var(--accent); }
+  .arrow { color: var(--muted); font-size: 20px; }
+  .facts { display: flex; gap: 14px; margin-top: 34px; }
+  .fact { background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 16px 20px; min-width: 190px; }
+  .fact b { display: block; font-size: 26px; color: var(--accent); }
+  .fact span { color: var(--muted); font-size: 13px; }
+  .tool b { display: block; font: 700 12.5px var(--mono); color: var(--blue); margin-bottom: 5px; }
+  .tool span { font-size: 12.5px; color: #c3cedb; line-height: 1.4; display: block; }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="brand"><div class="dot">D</div>DevPilot <small>· GitHub MCP server</small></div>
+  <div class="steps" id="steps"><i></i><i></i><i></i><i></i><i></i></div>
+</div>
+
+<!-- 0 · title -->
+<section class="scene" data-start="0" data-end="3200">
+  <div class="center">
+    <h1>Dev<span>Pilot</span></h1>
+    <div class="sub rv" data-in="300">An MCP server that lets Claude explore and review any GitHub repository</div>
+    <div class="flow">
+      <div class="box rv" data-in="700">Your question</div>
+      <div class="arrow rv" data-in="900">→</div>
+      <div class="box rv" data-in="1050">Claude</div>
+      <div class="arrow rv" data-in="1250">→</div>
+      <div class="box hl rv" data-in="1400">DevPilot · MCP</div>
+      <div class="arrow rv" data-in="1600">→</div>
+      <div class="box rv" data-in="1750">GitHub REST API</div>
+    </div>
+  </div>
+</section>
+
+<!-- 1 · connect -->
+<section class="scene" data-start="3200" data-end="8800" data-step="1">
+  <div class="head"><span class="badge">STEP 1</span><h2>Connect it once</h2><p>available in every project</p></div>
+  <div class="win"><div class="bar"><b></b><b></b><b></b><span>devpilot — zsh</span></div>
+    <div class="term">
+      <div><span class="p">$</span> <span data-type="300" data-cps="42">claude mcp add --scope user devpilot -- .venv/bin/python server.py</span></div>
+      <div class="rv ok" data-in="2150">✓ Added stdio MCP server devpilot to user config</div>
+      <div class="rv dim" data-in="2400">&nbsp;&nbsp;devpilot · ✔ Connected · 6 tools</div>
+    </div>
+  </div>
+  <div class="cols" style="grid-template-columns:repeat(3,1fr); margin-top:14px" data-stagger="2800" data-gap="170">
+    <div class="win pad tool"><b>get_repository_info</b><span>Language, default branch, stars, license</span></div>
+    <div class="win pad tool"><b>list_repository_files</b><span>One directory at any branch, tag or commit</span></div>
+    <div class="win pad tool"><b>get_file_contents</b><span>A text file, or just a line range of it</span></div>
+    <div class="win pad tool"><b>search_code</b><span>Matching files with excerpts</span></div>
+    <div class="win pad tool"><b>list_commits</b><span>History by branch, path, author or date</span></div>
+    <div class="win pad tool"><b>get_pull_request</b><span>Details and the files it changes</span></div>
+  </div>
+</section>
+
+<!-- 2 · files -->
+<section class="scene" data-start="8800" data-end="15600" data-step="2">
+  <div class="head"><span class="badge">STEP 2</span><h2>Explore a repository</h2><p>list_repository_files</p></div>
+  <div class="prompt"><i>❯</i><span data-type="250" data-cps="42">Use devpilot to show the files in neumorphic-sliding-login</span></div>
+  <div class="cols" style="grid-template-columns: 318px 1fr">
+    <div class="win pad rv" data-in="1900">
+      <div class="call"><em>devpilot</em> › <u>get_repository_info</u></div>
+      <div style="font:12.5px var(--mono);color:var(--muted)">umeshkpandit /</div>
+      <div style="font:600 15px var(--mono);margin:2px 0 9px">neumorphic-sliding-login</div>
+      <div style="font-size:13px;line-height:1.5;color:#c3cedb;margin-bottom:12px">Neumorphic dual-panel login/register UI with sliding amber overlay, dark mode, and smooth CSS animations. Pure HTML + CSS + JS no framework.</div>
+      <div class="chips"><span class="chip a">HTML</span><span class="chip t">branch main</span><span class="chip">public</span></div>
+    </div>
+    <div class="win pad">
+      <div class="call rv" data-in="2500"><em>devpilot</em> › <u>list_repository_files</u>(owner, repo)</div>
+      <div class="tree">
+        <div class="row rv" data-in="3000"><span class="name root">neumorphic-sliding-login/</span><span class="size">8 files</span></div>
+        <div data-stagger="3200" data-gap="150">
+          <div class="row"><span class="branch">├──</span><span class="name">.gitignore</span><span class="size">43 B</span></div>
+          <div class="row"><span class="branch">├──</span><span class="name">index.html</span><span class="size">31.2 KB</span></div>
+          <div class="row"><span class="branch">├──</span><span class="name">preview-dark.png</span><span class="size">215 KB</span></div>
+          <div class="row"><span class="branch">├──</span><span class="name">preview-light.png</span><span class="size">201 KB</span></div>
+          <div class="row"><span class="branch">├──</span><span class="name">preview-register.png</span><span class="size">211 KB</span></div>
+          <div class="row"><span class="branch">├──</span><span class="name">README.md</span><span class="size">4.2 KB</span></div>
+          <div class="row"><span class="branch">├──</span><span class="name">sliding-animation.gif</span><span class="size">2.4 MB</span></div>
+          <div class="row"><span class="branch">└──</span><span class="name">sliding-animation.mp4</span><span class="size">975 KB</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3 · commits -->
+<section class="scene" data-start="15600" data-end="23600" data-step="3">
+  <div class="head"><span class="badge">STEP 3</span><h2>Read the history</h2><p>list_commits</p></div>
+  <div class="prompt"><i>❯</i><span data-type="250" data-cps="42">Show the last 2 commits and what each changed</span></div>
+  <div class="call rv" data-in="1600" style="margin-left:2px"><em>devpilot</em> › <u>list_commits</u>(owner, repo, per_page=2)</div>
+  <div class="cols" style="grid-template-columns: 1fr 1.45fr">
+    <div class="win pad commit rv" data-in="2100">
+      <div class="meta"><span class="sha">f3a8792</span><span class="when">31 Oct 2026 · Umesh Pandit</span></div>
+      <h3>docs: add demo video embed in README</h3>
+      <ul><li>Documentation only: the README gains the demo video</li></ul>
+      <div class="chips" style="margin-top:12px"><span class="chip b">docs</span><span class="chip">newest</span></div>
+    </div>
+    <div class="win pad commit rv" data-in="2700">
+      <div class="meta"><span class="sha">e7c25c2</span><span class="when">31 Oct 2026 · Umesh Pandit</span></div>
+      <h3>feat: neumorphic dual-panel sliding login/register UI</h3>
+      <ul data-stagger="3300" data-gap="230">
+        <li>Dual-panel layout with sliding amber overlay</li>
+        <li>Light and dark mode with muted dark-gold overlay</li>
+        <li>3-way theme toggle (Light/System/Dark)</li>
+        <li>Gradient CTA button, password eye toggle, neumorphic switch</li>
+        <li>Responsive single-card layout on mobile</li>
+        <li>Accessible: aria labels, keyboard nav, reduced motion</li>
+      </ul>
+    </div>
+  </div>
+  <div class="note rv" data-in="5400">Filter by <b>path</b>, <b>author</b> or <b>date</b> · <b>has_more: true</b> means there is another page</div>
+</section>
+
+<!-- 4 · readme -->
+<section class="scene" data-start="23600" data-end="30600" data-step="4">
+  <div class="head"><span class="badge">STEP 4</span><h2>Read any file</h2><p>get_file_contents</p></div>
+  <div class="prompt"><i>❯</i><span data-type="250" data-cps="42">Show me the README file content</span></div>
+  <div class="cols" style="grid-template-columns: 1fr 250px">
+    <div class="win pad">
+      <div class="call rv" data-in="1300"><em>devpilot</em> › <u>get_file_contents</u>(owner, repo, path="README.md")</div>
+      <div class="code" data-stagger="1800" data-gap="130">
+        <div class="ln"><span class="n">1</span><span class="t h"># Neumorphic Sliding Login</span></div>
+        <div class="ln"><span class="n">2</span><span class="t">&nbsp;</span></div>
+        <div class="ln"><span class="n">3</span><span class="t">A premium neumorphic (soft UI) dual-panel login/register page with a sliding amber overlay, dark mode, and smooth CSS animations.</span></div>
+        <div class="ln"><span class="n">4</span><span class="t">&nbsp;</span></div>
+        <div class="ln"><span class="n">5</span><span class="t">![Light Mode](preview-light.png)</span></div>
+        <div class="ln"><span class="n">6</span><span class="t">&nbsp;</span></div>
+        <div class="ln"><span class="n">7</span><span class="t h">## Demo Video</span></div>
+        <div class="ln"><span class="n">8</span><span class="t">&nbsp;</span></div>
+        <div class="ln"><span class="n">9</span><span class="t">https://github.com/user-attachments/assets/bbfc8667-3cc7-4e85-b4a8-b334f908005f</span></div>
+        <div class="ln"><span class="n">10</span><span class="t">&nbsp;</span></div>
+        <div class="ln"><span class="n">11</span><span class="t h">## Features</span></div>
+        <div class="ln"><span class="n">12</span><span class="t">&nbsp;</span></div>
+        <div class="ln"><span class="n">13</span><span class="t">- **Dual-panel layout** — Login on the left, Register on the right (850px card)</span></div>
+        <div class="ln"><span class="n">14</span><span class="t">- **Sliding amber overlay** with a curved inner edge (120px border-radius)</span></div>
+      </div>
+    </div>
+    <div>
+      <div class="win pad rv" data-in="3900">
+        <div class="lbl">Returned with it</div>
+        <div class="kv"><span>total_lines</span><b>128</b></div>
+        <div class="kv"><span>size</span><b>4,302 B</b></div>
+        <div class="kv"><span>encoding</span><b>utf-8</b></div>
+        <div class="kv"><span>truncated</span><b style="color:var(--green)">false</b></div>
+      </div>
+      <div class="win pad rv" data-in="4700" style="margin-top:14px">
+        <div class="lbl">Big file?</div>
+        <div style="font-size:13px;line-height:1.5;color:#c3cedb">Ask for a range with <b style="color:var(--accent);font-family:var(--mono);font-weight:600">start_line</b> and <b style="color:var(--accent);font-family:var(--mono);font-weight:600">end_line</b>, at any branch, tag or commit.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5 · architecture -->
+<section class="scene" data-start="30600" data-end="39200" data-step="5">
+  <div class="head"><span class="badge">STEP 5</span><h2>How it is built</h2><p>three layers, one direction</p></div>
+  <div class="cols" style="grid-template-columns: 1fr 1.08fr">
+    <div>
+      <div class="layer rv" data-in="400"><div class="num">1</div><div><b>Claude</b><span>picks a tool and fills in the arguments</span></div></div>
+      <div class="down rv" data-in="900">│ MCP over stdio</div>
+      <div class="layer hl rv" data-in="1100"><div class="num">2</div><div><b>server.py</b><span>MCPServer · registers 6 tools · one shared client</span></div></div>
+      <div class="down rv" data-in="1600">│</div>
+      <div class="layer hl rv" data-in="1800"><div class="num">3</div><div><b>tools/</b><span>tool definitions · safe, readable errors</span></div></div>
+      <div class="down rv" data-in="2300">│</div>
+      <div class="layer hl rv" data-in="2500"><div class="num">4</div><div><b>github_api/</b><span>validates input · httpx client · typed models</span></div></div>
+      <div class="down rv" data-in="3000">│ HTTPS · GET only</div>
+      <div class="layer rv" data-in="3200"><div class="num">5</div><div><b>GitHub REST API</b><span>structured JSON flows back up to Claude</span></div></div>
+    </div>
+    <div>
+      <div class="win pad rv" data-in="3900">
+        <div class="lbl">Files</div>
+        <div class="files" data-stagger="4100" data-gap="140">
+          <div class="row"><span class="f">server.py</span><span class="d">entry point, stdio transport</span></div>
+          <div class="row"><span class="f">config.py</span><span class="d">settings from .env</span></div>
+          <div class="row"><span class="f">github_api/client.py</span><span class="d">HTTP, auth, errors, paging</span></div>
+          <div class="row"><span class="f">  repositories.py</span><span class="d">info, listing, file contents</span></div>
+          <div class="row"><span class="f">  search.py</span><span class="d">code search</span></div>
+          <div class="row"><span class="f">  commits.py</span><span class="d">commit history</span></div>
+          <div class="row"><span class="f">  pull_requests.py</span><span class="d">pull request details</span></div>
+          <div class="row"><span class="f">tools/*.py</span><span class="d">one module per tool group</span></div>
+          <div class="row"><span class="f">tests/</span><span class="d">503 tests, all offline</span></div>
+        </div>
+      </div>
+      <div class="lbl rv" data-in="5700" style="margin:14px 0 8px">Built with</div>
+      <div class="chips" data-stagger="5800" data-gap="130">
+        <span class="chip t">Python 3.12</span><span class="chip t">MCP SDK 2.x</span><span class="chip b">httpx</span><span class="chip b">Pydantic</span><span class="chip a">pytest</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 · end -->
+<section class="scene" data-start="39200" data-end="43000">
+  <div class="center">
+    <h1 style="font-size:42px">Read-only <span>by design</span></h1>
+    <div class="sub rv" data-in="300">It never creates, changes or deletes anything on GitHub</div>
+    <div class="facts">
+      <div class="fact rv" data-in="700"><b>6</b><span>MCP tools</span></div>
+      <div class="fact rv" data-in="950"><b>503</b><span>offline tests</span></div>
+      <div class="fact rv" data-in="1200"><b>0</b><span>writes to GitHub</span></div>
+    </div>
+    <div class="sub rv" data-in="1600" style="font:15px var(--mono);margin-top:34px">Python · MCP SDK 2.x · httpx · Pydantic</div>
+  </div>
+</section>
+
+<script>
+const TOTAL = 43000, FADE = 280;
+const scenes = [...document.querySelectorAll('.scene')];
+const stepEls = [...document.querySelectorAll('#steps i')];
+const END_START = +scenes[scenes.length - 1].dataset.start;
+const ease = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+
+// expand staggered groups into per-item reveal times
+document.querySelectorAll('[data-stagger]').forEach(g => {
+  const s = +g.dataset.stagger, gap = +g.dataset.gap;
+  [...g.children].forEach((c, i) => { c.classList.add('rv'); c.dataset.in = s + i * gap; });
+});
+// remember full text of typed elements
+document.querySelectorAll('[data-type]').forEach(e => { e.dataset.full = e.textContent; });
+
+function seek(t) {
+  let step = 0;
+  for (const sc of scenes) {
+    const s = +sc.dataset.start, e = +sc.dataset.end, l = t - s;
+    let o = 0;
+    if (t >= s && t < e) {
+      o = Math.min(1, l / FADE, (e - t) / FADE);
+      if (s === 0) o = Math.min(1, (e - t) / FADE);
+      if (e === TOTAL) o = Math.min(1, l / FADE);
+      if (sc.dataset.step) step = +sc.dataset.step;
+    }
+    sc.style.opacity = o;
+    sc.style.visibility = o > 0 ? 'visible' : 'hidden';
+    if (o <= 0) continue;
+    sc.querySelectorAll('.rv').forEach(el => {
+      const k = ease((l - +el.dataset.in) / 320);
+      el.style.opacity = k;
+      el.style.transform = `translateY(${(1 - k) * 8}px)`;
+    });
+    sc.querySelectorAll('[data-type]').forEach(el => {
+      const full = el.dataset.full, st = +el.dataset.type, cps = +el.dataset.cps;
+      const n = Math.max(0, Math.min(full.length, Math.floor((l - st) * cps / 1000)));
+      const typing = l >= st - 250 && n < full.length;
+      const done = n >= full.length && (l - st - full.length * 1000 / cps) < 500;
+      el.textContent = full.slice(0, n);
+      if (typing || done) { const c = document.createElement('span'); c.className = 'cur'; el.appendChild(c); }
+    });
+  }
+  stepEls.forEach((el, i) => {
+    el.className = (i + 1 === step) ? 'on' : (step && i + 1 < step) || t >= END_START ? 'done' : '';
+  });
+}
+window.seek = seek; window.TOTAL = TOTAL;
+
+if (new URLSearchParams(location.search).has('play')) {
+  const t0 = performance.now();
+  (function loop() { seek((performance.now() - t0) % TOTAL); requestAnimationFrame(loop); })();
+} else seek(0);
+</script>
+</body>
+</html>
